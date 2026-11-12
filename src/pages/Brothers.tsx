@@ -211,7 +211,9 @@ const Brothers = () => {
   const mostRecentIndex = allZbtClasses.indexOf(mostRecentClass)
   
   // Get only the most recent class plus the next 3 classes, then reverse the order
-  const displayZbtClasses = allZbtClasses.slice(mostRecentIndex, mostRecentIndex + 4).reverse()
+  const displayZbtClasses = allZbtClasses.slice(mostRecentIndex, mostRecentIndex + 4)
+    .filter(zbtClass => zbtClass !== 'beta sigma')
+    .reverse()
   
   // Filter brothers to only include those from the display classes and sort by rush order within each class
   const displayBrothers = brothersWithImages
