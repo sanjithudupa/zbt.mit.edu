@@ -1,6 +1,8 @@
 import Tree from 'react-d3-tree';
 import data from '../../data/geneology.json';
 
+const visibleData = { ...data, children: data.children.filter(person => person.name !== 'Pavan Jayaraman') };
+
 // This is a simplified example of an org chart with a depth of 2.
 // Note how deeper levels are defined recursively via the `children` property.
 
@@ -10,7 +12,7 @@ export const Genealogy = () => {
     <div className="relative">
       <div id="treeWrapper" style={{ width: '100%', height: '80vh' }}>
         <Tree
-           data={data as any} // Type assertion to temporarily fix type error
+           data={visibleData as any} // Type assertion to temporarily fix type error
            orientation="vertical"
            pathFunc="diagonal"
            translate={{ x: 200, y: 50 }} // Add some padding from edges

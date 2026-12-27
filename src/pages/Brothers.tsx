@@ -36,8 +36,10 @@ interface BrotherWithImage extends Brother {
   imageError: boolean
 }
 
+const visibleBrothers = brothersData.brothers.filter(brother => brother.id !== 'pavan_jayaraman')
+
 const Brothers = () => {
-  const brothers: Brother[] = brothersData.brothers
+  const brothers: Brother[] = visibleBrothers
   const mostRecentClass = brothersData.most_recent_class
 
   // Set default selected class to the most recent class
