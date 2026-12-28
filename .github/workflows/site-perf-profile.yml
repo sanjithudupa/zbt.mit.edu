@@ -1,0 +1,169 @@
+name: Static site cold-load profile (no deployment)
+on:
+  push:
+    branches: [dot/site-perf-profile-20261228]
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - name: Install and build unmodified site
+        run: |
+          yarn install --frozen-lockfile
+          yarn build
+          cp -a dist "$RUNNER_TEMP/zbt-before"
+          python3 -m pip install --quiet --user Pillow
+          npm install --prefix "$RUNNER_TEMP/zbt-tools" --no-package-lock playwright
+          "$RUNNER_TEMP/zbt-tools/node_modules/.bin/playwright" install chromium --with-deps
+      - name: Create temporary optimized build
+        run: |
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          from PIL import Image,ImageOps
+          pub=Path('public')
+          image_root=pub/'images'
+          optimized=image_root/'profile-webp'
+          mapping={}
+          for group in ['hero','brothers','home']:
+              for p in (image_root/group).rglob('*'):
+                  if p.suffix.lower() not in ('.jpg','.jpeg','.png'): continue
+                  im=ImageOps.exif_transpose(Image.open(p)).convert('RGB')
+                  size=1600 if group=='hero' else 960 if group=='brothers' else 800
+                  im.thumbnail((size,size),Image.Resampling.LANCZOS)
+                  target=optimized/p.relative_to(image_root).with_suffix('.webp')
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  im.save(target,'WEBP',quality=80,method=6)
+                  mapping['/'+p.relative_to(pub).as_posix()]='/'+target.relative_to(pub).as_posix()
+          manifest={}
+          for b in json.loads(Path('src/data/brothersData.json').read_text())['brothers']:
+              base='/images/brothers/'+b['zbt_class'].replace(' ','_',1)+'/'+b['name']
+              if base+'.jpeg' in mapping: manifest[b['id']]=mapping[base+'.jpeg']
+              elif base+'.jpg' in mapping: manifest[b['id']]=mapping[base+'.jpg']
+          Path('src/data/profilePortraits.json').write_text(json.dumps(manifest))
+          p=Path('src/pages/Brothers.tsx')
+          s=p.read_text()
+          s=s.replace("import brothersData from '../data/brothersData.json'", "import brothersData from '../data/brothersData.json'\nimport profilePortraits from '../data/profilePortraits.json'")
+          old='useState<BrotherWithImage[]>([])'
+          assert old in s
+          s=s.replace(old, "useState<BrotherWithImage[]>(() => brothers.map(b => { const imageUrl = profilePortraits[b.id as keyof typeof profilePortraits]; return {...b, imageUrl, imageExists: Boolean(imageUrl), imageLoading: false, imageError: false} }))")
+          start=s.index('  // Function to get image URL for a brother')
+          end=s.index('  // Handle URL hash for opening brother modal',start)
+          s=s[:start]+s[end:]
+          s=s.replace('src={brother.imageUrl}', 'src={brother.imageUrl} loading="lazy" decoding="async"')
+          p.write_text(s)
+          p=Path('src/components/GallerySet.tsx')
+          s=p.read_text()
+          assert 'src={image.src}' in s
+          s=s.replace('src={image.src}', 'src={image.src.replace(/\\/images\\/home\\/(.+)\\.(?:jpeg|jpg)$/i, "/images/profile-webp/home/$1.webp")} loading="lazy" decoding="async"')
+          p.write_text(s)
+          for page in ['Home','Brothers']:
+              p=Path('src/pages')/(page+'.tsx')
+              s=p.read_text()
+              for a,b in mapping.items():
+                  if a.startswith('/images/hero/'): s=s.replace(a,b)
+              p.write_text(s)
+          p=Path('index.html')
+          s=p.read_text()
+          s=re.sub(r'<link rel="preload" as="image" href="[^"]+"\s*/>', '', s)
+          s=s.replace('<script src="https://cdn.tailwindcss.com"></script>','')
+          s=s.replace('</head>', '''<script>
+          const hero = location.pathname === '/brothers' ? '/images/profile-webp/hero/brothers.webp' : location.pathname === '/' ? '/images/profile-webp/hero/home.webp' : null;
+          if (hero) { const link=document.createElement('link'); link.rel='preload'; link.as='image'; link.href=hero; link.fetchPriority='high'; document.head.appendChild(link); }
+          </script></head>''')
+          p.write_text(s)
+          print('Generated',len(mapping),'optimized images,',len(manifest),'portrait manifest entries')
+          PY
+          yarn build
+          cp -a dist "$RUNNER_TEMP/zbt-after"
+      - name: Profile builds using real Chromium
+        env:
+          NODE_PATH: ${{ runner.temp }}/zbt-tools/node_modules
+        run: |
+          cat > "$RUNNER_TEMP/zbt-server.py" <<'PY'
+          import http.server,sys,os
+          os.chdir(sys.argv[1])
+          class H(http.server.SimpleHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path.split('?')[0] in ('/','/brothers'): self.path='/index.html'
+                  super().do_GET()
+              def log_message(self,*a): pass
+          http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[2])),H).serve_forever()
+          PY
+          python3 "$RUNNER_TEMP/zbt-server.py" "$RUNNER_TEMP/zbt-before" 8101 &
+          python3 "$RUNNER_TEMP/zbt-server.py" "$RUNNER_TEMP/zbt-after" 8102 &
+          cat > "$RUNNER_TEMP/zbt-profile.cjs" <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('fs');
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          (async()=>{
+            const out=[];
+            const browser=await chromium.launch({headless:true});
+            for(let trial=1;trial<=2;trial++){
+              for(const route of ['/','/brothers']){
+                for(const [variant, port] of [['before',8101],['after',8102]]){
+                  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+                  // Isolate same-origin site asset effects; do not depend on external CDN or favicon availability.
+                  await ctx.route('**/*', r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+                  const page=await ctx.newPage();
+                  const cdp=await ctx.newCDPSession(page);
+                  await cdp.send('Network.enable');
+                  await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:75,downloadThroughput:2500000,uploadThroughput:625000,connectionType:'cellular4g'});
+                  await cdp.send('Emulation.setCPUThrottlingRate',{rate:2});
+                  let head=0,requests=0,bytes=0,failed=0;
+                  cdp.on('Network.requestWillBeSent',e=>{if(e.request.url.startsWith('http://127.0.0.1:')){requests++;if(e.request.method==='HEAD')head++;}});
+                  cdp.on('Network.loadingFinished',e=>bytes+=e.encodedDataLength);
+                  page.on('requestfailed',r=>{if(r.url().startsWith('http://127.0.0.1:'))failed++});
+                  await page.addInitScript(()=>{
+                    window.__lcp=0;
+                    try{new PerformanceObserver(list=>{for(const e of list.getEntries())window.__lcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});}catch{}
+                  });
+                  const url='http://127.0.0.1:'+port+route;
+                  await page.goto(url,{waitUntil:'domcontentloaded',timeout:90000});
+                  const hero=route==='/'?'home':'brothers';
+                  let heroTimeout=false;
+                  try { await page.waitForFunction(hero=>performance.getEntriesByType('resource').some(e=>e.name.match(new RegExp('/hero/'+hero+'\\.(jpeg|webp)$')) && e.responseEnd>0),hero,{timeout:90000}); } catch{heroTimeout=true}
+                  let quietTimeout=false;
+                  try{await page.waitForLoadState('networkidle',{timeout:90000});}catch{quietTimeout=true}
+                  const top=await page.evaluate(hero=>{
+                    const nav=performance.getEntriesByType('navigation')[0];
+                    const pics=performance.getEntriesByType('resource');
+                    const h=pics.find(e=>e.name.match(new RegExp('/hero/'+hero+'\\.(jpeg|webp)$')));
+                    return {elapsed_ms:performance.now(),fcp_ms:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,lcp_ms:window.__lcp||null,load_ms:nav.loadEventEnd||null,hero_ms:h?.responseEnd??null};
+                  },hero);
+                  const topRequests=requests,topBytes=bytes,topHeads=head;
+                  const selector=route==='/'?'img[src*="/images/home/"],img[src*="/images/profile-webp/home/"]':'img[src*="/images/brothers/"],img[src*="/images/profile-webp/brothers/"]';
+                  let thumbnailTimeout=false,thumbnailMs=null;
+                  const scrollStart=Date.now();
+                  try{
+                    const first=page.locator(selector).first();
+                    await first.waitFor({state:'attached',timeout:15000});
+                    await first.scrollIntoViewIfNeeded();
+                    await page.waitForFunction(sel=>{const im=document.querySelector(sel);return im?.complete && im.naturalWidth>0},selector,{timeout:30000});
+                    thumbnailMs=Date.now()-scrollStart;
+                  }catch{thumbnailTimeout=true}
+                  const row={trial,route,variant,...top,topBytes,topRequests,topHeads,thumbnailMs,bytesAfterThumbnail:bytes,requestsAfterThumbnail:requests,failedLocalRequests:failed,heroTimeout,quietTimeout,thumbnailTimeout};
+                  out.push(row);console.log('PROFILE_RESULT '+JSON.stringify(row));
+                  fs.writeFileSync(process.env.RUNNER_TEMP+'/zbt-profile.json',JSON.stringify(out,null,2));
+                  await ctx.close();
+                }
+              }
+            }
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node "$RUNNER_TEMP/zbt-profile.cjs"
+      - name: Save profiling evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zbt-profile-results
+          path: ${{ runner.temp }}/zbt-profile.json
