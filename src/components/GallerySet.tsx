@@ -1,3 +1,4 @@
+import { imageThumbnail } from '../data/siteImages'
 import { useState } from 'react'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -85,7 +86,7 @@ const GallerySet = ({
               </div>
             ) : (
               <img
-                src={image.src}
+                src={imageThumbnail(image.src)} loading="lazy" decoding="async"
                 alt={image.alt}
                 className="w-full h-full object-cover"
               />

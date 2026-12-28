@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Award, GraduationCap, MapPin, X } from 'lucide-react'
 import brothersData from '../data/brothersData.json'
+import { hasImage, imageThumbnail } from '../data/siteImages'
 
 
 interface Brother {
@@ -45,64 +46,13 @@ const Brothers = () => {
   // Set default selected class to the most recent class
   const [selectedZbtClass, setSelectedZbtClass] = useState(mostRecentClass)
   const [selectedBrother, setSelectedBrother] = useState<BrotherWithImage | null>(null)
-  const [brothersWithImages, setBrothersWithImages] = useState<BrotherWithImage[]>([])
-  const [showLittlesTooltip, setShowLittlesTooltip] = useState(false)
-
-  // Function to get image URL for a brother
-  const getBrotherImageUrl = (brother: Brother): string => {
+  const [brothersWithImages, setBrothersWithImages] = useState<BrotherWithImage[]>(() => brothers.map(brother => {
     const className = brother.zbt_class.replace(' ', '_')
-    return `/images/brothers/${className}/${brother.name}.jpeg`
-  }
-
-  // Function to check if image exists
-  const checkImageExists = async (url: string): Promise<boolean> => {
-    try {
-      const response = await fetch(url, { method: 'HEAD' })
-      return response.ok
-    } catch {
-      return false
-    }
-  }
-
-  // Function to get image URL with fallback to .jpg
-  const getBrotherImageWithFallback = async (brother: Brother): Promise<{ url: string; exists: boolean }> => {
-    const jpegUrl = getBrotherImageUrl(brother)
-    const jpgUrl = jpegUrl.replace('.jpeg', '.jpg')
-    
-    // Try .jpeg first
-    if (await checkImageExists(jpegUrl)) {
-      return { url: jpegUrl, exists: true }
-    }
-    
-    // Try .jpg if .jpeg doesn't exist
-    if (await checkImageExists(jpgUrl)) {
-      return { url: jpgUrl, exists: true }
-    }
-    
-    // Return .jpeg URL as default (will show placeholder)
-    return { url: jpegUrl, exists: false }
-  }
-
-  // Load images for all brothers
-  useEffect(() => {
-    const loadBrotherImages = async () => {
-      const brothersWithImagesData = await Promise.all(
-        brothers.map(async (brother) => {
-          const { url, exists } = await getBrotherImageWithFallback(brother)
-          return { 
-            ...brother, 
-            imageUrl: exists ? url : undefined,
-            imageExists: exists,
-            imageLoading: false,
-            imageError: false
-          }
-        })
-      )
-      setBrothersWithImages(brothersWithImagesData)
-    }
-
-    loadBrotherImages()
-  }, [brothers])
+    const base = `/images/brothers/${className}/${brother.name}`
+    const imageUrl = [base + '.jpeg', base + '.jpg'].find(hasImage)
+    return { ...brother, imageUrl, imageExists: Boolean(imageUrl), imageLoading: false, imageError: false }
+  }))
+  const [showLittlesTooltip, setShowLittlesTooltip] = useState(false)
 
   // Handle URL hash for opening brother modal
   useEffect(() => {
@@ -239,7 +189,7 @@ const Brothers = () => {
     ...activity,
     icon: <img 
       src={`https://www.google.com/s2/favicons?domain=${activity.link}&sz=32`} 
-      alt={`${activity.name} favicon`}
+      alt={`${activity.name} favicon`} loading="lazy" decoding="async"
       className="w-6 h-6"
       onError={(e) => {
         // Fallback to original icon if favicon fails
@@ -271,7 +221,7 @@ const Brothers = () => {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/hero/brothers.jpeg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/optimized/hero/brothers.jpeg.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
           <div className="text-center">
@@ -374,7 +324,7 @@ const Brothers = () => {
                               </div>
                             )}
                             <img 
-                              src={brother.imageUrl} 
+                              src={imageThumbnail(brother.imageUrl ?? '')} loading="lazy" decoding="async" 
                               alt={brother.name}
                               className={`w-full h-full object-cover object-top ${brother.imageLoading ? 'opacity-0' : 'opacity-100'} transition-opacity duration-300`}
                               style={{ objectPosition: 'center 20%' }}

@@ -1,3 +1,4 @@
+import { imageThumbnail } from '../data/siteImages'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
@@ -24,7 +25,7 @@ const Navbar = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center">
-            <img src="/zbt_crest.png" alt="ZBT Crest" className="w-12 h-12" />
+            <img src={imageThumbnail("/zbt_crest.png")} alt="ZBT Crest" className="w-12 h-12" />
           </Link>
 
           {/* Desktop Navigation */}

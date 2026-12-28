@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 scripts/venv
+
+# Generated display images and manifest
+public/images/optimized/
+src/data/siteImages.generated.json
+scripts/.site-image-cache.json
