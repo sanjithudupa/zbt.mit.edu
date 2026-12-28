@@ -78,3 +78,7 @@ run the following commands sequentially in your shell
 `yarn run build`
 `scp -r dist/* "${KERB}@athena.dialup.mit.edu:/mit/zbt/web_scripts_new/"` (this one might take a couple tries bc athena is flaky)
 `ssh "${KERB}@athena.dialup.mit.edu" bash /mit/zbt/clean_backup_deploy.sh`
+
+## Image optimization
+
+Install the image build dependency once: `python3 -m pip install -r scripts/requirements-images.txt` (use a virtualenv if your Python requires it). `yarn dev` and `yarn build` generate display-size WebPs and a manifest automatically. Original photos stay in their current folders for full-size galleries. Put new photos in the same original folders; generated files are ignored by Git. CI installs Pillow automatically. Only the current page's hero is preloaded; other display images load lazily.

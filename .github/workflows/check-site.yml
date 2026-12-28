@@ -1,0 +1,83 @@
+name: Check website
+on:
+  pull_request:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - name: Install dependencies
+        run: |
+          yarn install --frozen-lockfile
+          python3 -m pip install --quiet --user -r scripts/requirements-images.txt
+      - name: Build and validate image assets
+        run: |
+          yarn build
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from PIL import Image
+          manifest=json.loads(Path('src/data/siteImages.generated.json').read_text())
+          for original, target in manifest.items():
+              p=Path('dist',target.lstrip('/'))
+              assert p.is_file() and p.stat().st_size>0, target
+              with Image.open(p) as im: assert im.format=='WEBP', target
+          assert all('/images/hero/'+name in manifest for name in ['home.jpeg','brothers.jpeg','rush.jpeg','events.jpeg','house.jpeg','history.jpg','alumni.jpeg'])
+          html=Path('dist/index.html').read_text()
+          assert 'cdn.tailwindcss.com' not in html
+          assert '<link rel="preload" as="image"' not in html
+          assert "method: 'HEAD'" not in Path('src/pages/Brothers.tsx').read_text()
+          print(f"Verified {len(manifest)} generated assets")
+          PY
+      - name: Browser smoke
+        run: |
+          npm install --prefix "$RUNNER_TEMP/zbt-tools" --no-package-lock playwright
+          "$RUNNER_TEMP/zbt-tools/node_modules/.bin/playwright" install chromium --with-deps
+          yarn preview --host 127.0.0.1 --port 4173 &
+          for n in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          export NODE_PATH="$RUNNER_TEMP/zbt-tools/node_modules"
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try {
+              const context=await browser.newContext({viewport:{width:1400,height:1000}});
+              await context.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:4173')?route.continue():route.abort());
+              const page=await context.newPage();
+              let head=0,errors=[];
+              page.on('request',r=>{if(r.method()==='HEAD')head++});
+              page.on('pageerror',e=>errors.push(e.message));
+              for(const route of ['/','/brothers','/rush','/events','/house','/history','/alumni','/gen','/archives']){
+                const r=await page.goto('http://127.0.0.1:4173'+route,{waitUntil:'networkidle'});
+                assert.equal(r.status(),200,route);
+                await page.locator('main > *').first().waitFor({state:'attached'});
+                if(['/','/brothers','/rush','/events','/house','/alumni'].includes(route)){
+                  const gallery=page.locator('main img[src*="/images/optimized/"]:not([src*="crest"])').first();
+                  await gallery.scrollIntoViewIfNeeded();
+                  await gallery.evaluate(img=>img.decode());
+                  assert.equal(await gallery.evaluate(img=>img.naturalWidth>0),true,route);
+                }
+                if(route==='/brothers'){
+                  assert.equal(await page.locator('img[src*="/images/optimized/brothers/"]').count(),10);
+                  assert.equal(await page.locator('main').getByText('Pavan Jayaraman',{exact:true}).count(),0);
+                  const portrait=page.locator('main img[src*="/images/optimized/brothers/"]').first();
+                  await portrait.click();
+                  await page.locator('main img[src*="/images/brothers/"]').first().waitFor({state:'attached'});
+                  await page.locator('main img[src*="/images/brothers/"]').first().evaluate(img=>img.decode());
+                }
+                console.log('PASS '+route);
+              }
+              assert.equal(head,0,'unexpected HEAD requests');
+              assert.deepEqual(errors,[]);
+            } finally {await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS

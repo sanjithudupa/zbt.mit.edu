@@ -187,7 +187,7 @@ const Rush = () => {
         `
       }} />
       {/* Hero Section */}
-      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/hero/rush.jpeg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/optimized/hero/rush.jpeg.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
         <div className="absolute inset-0 backdrop-blur-sm"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
           <div className="text-center">

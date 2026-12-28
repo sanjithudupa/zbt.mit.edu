@@ -38,7 +38,7 @@ const House = () => {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/hero/house.jpeg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/optimized/hero/house.jpeg.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
         <div className="absolute inset-0 bg-black/20 backdrop-blur-sm"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
           <div className="text-center">

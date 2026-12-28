@@ -1,3 +1,4 @@
+import { imageThumbnail } from '../data/siteImages'
 import { useState } from 'react'
 import { X } from 'lucide-react'
 
@@ -49,7 +50,7 @@ const ClickableImage = ({
           </div>
         ) : (
           <img
-            src={src}
+            src={imageThumbnail(src)} loading="lazy" decoding="async"
             alt={alt}
             className={objectFit === 'contain' ? `w-full object-${objectFit}` : `w-full h-full object-${objectFit}`}
           />

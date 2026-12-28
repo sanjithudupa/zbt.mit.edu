@@ -1,3 +1,4 @@
+import { imageThumbnail } from '../data/siteImages'
 import { GraduationCap } from 'lucide-react'
 import execContacts from '../data/execContacts.json'
 
@@ -5,7 +6,7 @@ const Alumni = () => {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/hero/alumni.jpeg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/optimized/hero/alumni.jpeg.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
         <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
           <div className="text-center">
@@ -44,7 +45,7 @@ const Alumni = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="text-center">
                   <h3 className="text-lg font-semibold text-zbt-grey-900 mb-2 font-sans">Brotherhood Composites</h3>
-                  <img src="/images/alumni/archives.png" alt="Composites Archive Preview" className="w-full h-48 object-cover rounded-lg mb-4" />
+                  <img src={imageThumbnail('/images/alumni/archives.png')} loading="lazy" decoding="async" alt="Composites Archive Preview" className="w-full h-48 object-cover rounded-lg mb-4" />
                   <p className="text-zbt-grey-600 mb-4">
                     An archive of the brotherhood composites dating back to 1960s.
                   </p>
@@ -59,7 +60,7 @@ const Alumni = () => {
                 </div>
                 <div className="text-center">
                   <h3 className="text-lg font-semibold text-zbt-grey-900 mb-2 font-sans">Big-Little Lines</h3>
-                  <img src="/images/alumni/geneology.png" alt="Genealogy Preview" className="w-full h-48 object-cover rounded-lg mb-4" />
+                  <img src={imageThumbnail('/images/alumni/geneology.png')} loading="lazy" decoding="async" alt="Genealogy Preview" className="w-full h-48 object-cover rounded-lg mb-4" />
                   <p className="text-zbt-grey-600 mb-4">
                     An interactive map of all big-little lines recorded since the Alpha Gamma class.
                   </p>
@@ -105,7 +106,7 @@ const Alumni = () => {
               <p className="text-zbt-grey-700 mb-4">
                 MIT ZBT is proud to have received the D. Reid Weedon Jr. Award
               </p>
-              <img src="/images/alumni/WeedonAward.jpeg" alt="D. Reid Weedon Jr. Award" className="w-full h-64 object-cover rounded-lg" />
+              <img src={imageThumbnail('/images/alumni/WeedonAward.jpeg')} loading="lazy" decoding="async" alt="D. Reid Weedon Jr. Award" className="w-full h-64 object-cover rounded-lg" />
             </div>
           </div>
         </div>

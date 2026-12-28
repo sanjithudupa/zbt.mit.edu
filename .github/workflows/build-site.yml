@@ -31,6 +31,9 @@ jobs:
       - name: Install deps
         run: yarn install --frozen-lockfile
 
+      - name: Install image build dependency
+        run: python3 -m pip install --quiet --user -r scripts/requirements-images.txt
+
       - name: Build
         run: |
           yarn build

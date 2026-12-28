@@ -3,17 +3,18 @@ import { ArrowRight } from 'lucide-react'
 
 import GallerySet from '../components/GallerySet'
 import galleryData from '../data/galleryData.json'
+import { imageThumbnail } from '../data/siteImages'
 
 const Home = () => {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/hero/home.jpeg)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
+      <section className="hero-section relative text-white" style={{ backgroundImage: 'url(/images/optimized/hero/home.jpeg.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
         <div className="absolute inset-0 backdrop-blur-sm"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
           <div className="text-center">
             <div className="flex justify-center mb-6">
-              <img src={'/zbt_crest.png'} alt="ZBT Crest" className="w-24 h-24 md:w-32 md:h-32" />
+              <img src={imageThumbnail('/zbt_crest.png')} srcSet={`${imageThumbnail('/zbt_crest.png')} 1x, ${imageThumbnail('/zbt_crest@2x.png')} 2x`} alt="ZBT Crest" className="w-24 h-24 md:w-32 md:h-32" />
             </div>
             <h1 className="text-4xl md:text-6xl font-bold mb-6 font-sans">
               Zeta Beta Tau

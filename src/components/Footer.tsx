@@ -1,5 +1,5 @@
 import { Mail, MapPin, Instagram } from 'lucide-react'  
-import logo from '../assets/images/zbt_crest.png'
+import { imageThumbnail } from '../data/siteImages'
 
 const Footer = () => {
   return (
@@ -34,7 +34,7 @@ const Footer = () => {
             </p>
             <div className="flex space-x-4">
               <div className="w-24 bg-transparent flex items-center justify-center">
-                <a href="https://zbt.org/"><img src={logo} alt="ZBT Logo" className="w-16 h-16" /></a>
+                <a href="https://zbt.org/"><img src={imageThumbnail("/zbt_crest.png")} loading="lazy" decoding="async" alt="ZBT Logo" className="w-16 h-16" /></a>
               </div>
             </div>
           </div>
