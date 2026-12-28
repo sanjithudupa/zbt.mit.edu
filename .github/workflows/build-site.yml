@@ -1,4 +1,4 @@
-name: build to deploy branch
+name: build and deploy to MIT
 
 on:
   push:
@@ -10,10 +10,11 @@ permissions:
 
 concurrency:
   group: deploy-branch
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build_to_deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -31,32 +32,24 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Build
-        run: yarn build
+        run: |
+          yarn build
+          printf '%s\n' "$GITHUB_SHA" > dist/deploy-version.txt
 
       - name: Publish dist to deploy branch
         env:
           DEPLOY_BRANCH: deploy
         run: |
           set -euo pipefail
-
-          git config user.name  "github-actions[bot]"
+          git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-
           rm -rf /tmp/dist
           cp -a dist /tmp/dist
-
           git fetch origin "${DEPLOY_BRANCH}:${DEPLOY_BRANCH}" || true
-
           git switch "${DEPLOY_BRANCH}" 2>/dev/null || git checkout -b "${DEPLOY_BRANCH}"
-
           git rm -r --ignore-unmatch .
-
-          rsync -av --delete \
-            --exclude '.git/' \
-            /tmp/dist/ ./
-
+          rsync -av --delete --exclude '.git/' /tmp/dist/ ./
           touch .nojekyll
-
           if git status --porcelain | grep -q .; then
             git add -A
             git commit -m "Deploy: ${GITHUB_SHA}"
@@ -65,3 +58,35 @@ jobs:
             echo "No changes to deploy."
           fi
 
+      - name: Publish to MIT
+        env:
+          MIT_DEPLOY_KEY: ${{ secrets.MIT_DEPLOY_KEY }}
+          MIT_DEPLOY_URL: ${{ vars.MIT_DEPLOY_URL }}
+        run: |
+          set -euo pipefail
+          : "${MIT_DEPLOY_KEY:?Set MIT_DEPLOY_KEY}"
+          : "${MIT_DEPLOY_URL:?Set MIT_DEPLOY_URL}"
+          response=$(curl --silent --show-error --fail-with-body \
+            --proto '=https' --connect-timeout 10 --max-time 240 \
+            --request POST --header "X-Deploy-Key: $MIT_DEPLOY_KEY" \
+            "$MIT_DEPLOY_URL")
+          printf '%s\n' "$response" | jq -e '.ok == true' >/dev/null
+
+      - name: Verify the actual published site
+        env:
+          MIT_SITE_URL: ${{ vars.MIT_SITE_URL || 'https://zbt.mit.edu' }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            actual=$(curl --silent --show-error --fail \
+              --proto '=https' --connect-timeout 10 --max-time 20 \
+              --header 'Cache-Control: no-cache' \
+              "${MIT_SITE_URL%/}/deploy-version.txt?sha=$GITHUB_SHA&attempt=$attempt" || true)
+            if [ "$actual" = "$GITHUB_SHA" ]; then
+              echo "Verified deployment of $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "MIT did not serve the expected revision" >&2
+          exit 1
